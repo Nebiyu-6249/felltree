@@ -1,20 +1,47 @@
+diff --git a/README.md b/README.md
+index c9964be..1c57ffd 100644
+--- a/README.md
++++ b/README.md
+@@ -16,12 +16,6 @@ Requires [Node.js](https://nodejs.org/en/) version 22, 24 or above.
+ npm install --save-dev start-server-and-test
+ ```
+ 
+-If you are running on Linux, ensure that `ps` is available.
+-Minimal Docker images, such as `node:slim`, may not include this by default.
+-On Debian, `ps` is included in the `procps` package, which may need to be installed additionally.
+-Detailed requirements are listed in the dependency documentation
+-[tree-kill > Methods](https://github.com/pkrumins/node-tree-kill#methods).
+-
+ ## Upgrade
+ 
+ ### v1 to v2
 diff --git a/package.json b/package.json
-index 8dda7dc..bc9e1a7 100644
+index 8dda7dc..72bc5e3 100644
 --- a/package.json
 +++ b/package.json
-@@ -105,7 +105,7 @@
+@@ -104,8 +104,8 @@
+     "check-more-types": "2.24.0",
      "debug": "4.4.3",
      "execa": "5.1.1",
++    "felltree": "1.0.0",
      "lazy-ass": "2.0.3",
 -    "tree-kill": "1.2.2",
-+    "tree-kill": "npm:felltree@^0.1.0",
      "wait-on": "9.5.1"
    }
  }
 diff --git a/src/index.js b/src/index.js
-index e7361c4..1f884fc 100644
+index e7361c4..d2852fd 100644
 --- a/src/index.js
 +++ b/src/index.js
+@@ -5,7 +5,7 @@ const { lazyAss: la } = require('lazy-ass')
+ const is = require('check-more-types')
+ const execa = require('execa')
+ const waitOn = require('wait-on')
+-const kill = require('tree-kill')
++const kill = require('felltree')
+ const debug = require('debug')('start-server-and-test')
+ 
+ /**
 @@ -62,28 +62,7 @@ function waitAndRun({ start, url, runFn, namedArguments }) {
          kill(server.pid, 'SIGINT', (err) =>
            err ? reject(err) : resolve(),

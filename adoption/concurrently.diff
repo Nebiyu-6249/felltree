@@ -1,39 +1,61 @@
 diff --git a/lib/concurrently.ts b/lib/concurrently.ts
-index 6ce371f..e1ddcab 100644
+index 6ce371f..b1557fc 100644
 --- a/lib/concurrently.ts
 +++ b/lib/concurrently.ts
-@@ -27,7 +27,7 @@ import { castArray, shouldHideCommand } from './utils.js';
+@@ -2,8 +2,8 @@ import assert from 'node:assert';
+ import os from 'node:os';
+ import { Writable } from 'node:stream';
  
- const defaults: ConcurrentlyOptions = {
-     spawn: createSpawn(),
--    kill: treeKill,
-+    kill: treeKill as KillProcess,
-     raw: false,
-     controllers: [],
-     cwd: undefined,
++import treeKill from 'felltree';
+ import { Observable, takeUntil } from 'rxjs';
+-import treeKill from 'tree-kill';
+ 
+ import {
+     CloseEvent,
+@@ -151,7 +151,7 @@ export interface ConcurrentlyOptions {
+ 
+     /**
+      * A function that will kill processes.
+-     * Defaults to the `tree-kill` module.
++     * Defaults to the `felltree` module.
+      */
+     kill: KillProcess;
+ 
 diff --git a/lib/flow-control/teardown.ts b/lib/flow-control/teardown.ts
-index dac8cb4..864bb4e 100644
+index dac8cb4..bf98fd0 100644
 --- a/lib/flow-control/teardown.ts
 +++ b/lib/flow-control/teardown.ts
-@@ -22,7 +22,7 @@ export class Teardown implements FlowController {
-         spawn,
-         commands,
-         process = globalThis.process,
--        kill = treeKill,
-+        kill = treeKill as KillProcess,
-     }: {
-         logger: Logger;
+@@ -1,7 +1,7 @@
+ import EventEmitter from 'node:events';
+ 
++import treeKill from 'felltree';
+ import Rx from 'rxjs';
+-import treeKill from 'tree-kill';
+ 
+ import { Command, KillProcess, SpawnCommand } from '../command.js';
+ import { Logger } from '../logger.js';
+@@ -35,7 +35,7 @@ export class Teardown implements FlowController {
+          */
+         process?: EventEmitter;
          /**
+-         * How to send a signal to a running teardown command. Defaults to `tree-kill`.
++         * How to send a signal to a running teardown command. Defaults to `felltree`.
+          */
+         kill?: KillProcess;
+     }) {
 diff --git a/package.json b/package.json
-index 7d10320..3f19de5 100644
+index 7d10320..43e9c2a 100644
 --- a/package.json
 +++ b/package.json
-@@ -55,7 +55,7 @@
+@@ -52,10 +52,10 @@
+   },
+   "dependencies": {
+     "chalk": "6.0.1",
++    "felltree": "1.0.0",
      "rxjs": "7.8.2",
      "shell-quote": "1.12.0",
      "supports-color": "11.0.0",
 -    "tree-kill": "1.2.2",
-+    "tree-kill": "npm:felltree@^0.1.0",
      "yargs": "18.2.0"
    },
    "devDependencies": {

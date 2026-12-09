@@ -40,6 +40,8 @@ The tree-kill function. Sends `signal` (default `SIGTERM`) to `pid` and all its 
 - `pid` must be a positive integer, or a string of one. `0`, negative numbers and `NaN` are refused, since `-1` would signal every process you own. `1` is refused unless the caller is itself pid 1.
 - If one process may not be signaled (`EPERM`), the rest still are. The error at the end has `code: 'EPERM'` and `pids`, the processes that could not be signaled.
 - If the caller's own process is in the tree, it is signaled last.
+- `signal` is any signal name or number. On Linux and macOS a name Node does not know is an error; on Windows the signal is ignored, as in tree-kill.
+- The types need nothing from `@types/node`, so they compile with `"types": []`.
 
 ### `killTree(pid, options?)`
 
