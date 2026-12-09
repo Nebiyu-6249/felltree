@@ -1,0 +1,103 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run typecheck
+      - run: npm test
+      - name: tree-kill and felltree, same three-level tree
+        shell: bash
+        run: |
+          node compare/compare.cjs | tee compare.jsonl
+          { echo '### ${{ matrix.os }}'; echo '```'; cat compare.jsonl; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+  container:
+    name: ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [node:22-slim, node:22-alpine]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Tests and tree-kill comparison inside the container
+        run: |
+          scripts/container-test.sh ${{ matrix.image }} | tee container.log
+          { echo '### ${{ matrix.image }}'; echo '```'; grep '^{"lib"' container.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: concurrently --kill-others, with tree-kill and with felltree
+        run: |
+          compare/concurrently.sh ${{ matrix.image }} | tee concurrently.log
+          { echo '```'; cat concurrently.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          # With felltree nothing may be left running.
+          awk '/-> felltree/{f=1} f' concurrently.log | grep -q 'still running: nothing'
+
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run size
+      - run: npm run lint:pkg
+      - name: npm pack contents
+        run: npm pack --dry-run
+      - name: No runtime dependencies or install scripts
+        run: |
+          node -e '
+            const p = require("./package.json")
+            const bad = ["dependencies", "peerDependencies", "optionalDependencies", "bundleDependencies"].filter((k) => p[k] && Object.keys(p[k]).length)
+            const scripts = ["preinstall", "install", "postinstall", "prepare"].filter((k) => p.scripts && p.scripts[k])
+            if (bad.length || scripts.length) { console.error("found:", bad, scripts); process.exit(1) }
+          '
+
+  smoke:
+    name: node ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [18, 20, 22, 24, 26]
+    steps:
+      - uses: actions/checkout@v4
+      # The build tools need a current Node; the package itself targets 18+.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: node --version && node scripts/smoke.cjs
