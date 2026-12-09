@@ -1,0 +1,60 @@
+{
+  "name": "felltree",
+  "version": "0.1.0",
+  "description": "Stop a process and everything it started, on Linux, macOS and Windows. A drop-in for tree-kill that works without ps.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Nebiyu-6249/felltree.git"
+  },
+  "keywords": [
+    "kill",
+    "process",
+    "tree",
+    "tree-kill",
+    "children",
+    "pid",
+    "signal",
+    "taskkill"
+  ],
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.cts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "tsdown && node scripts/copy-types.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "size": "node scripts/size.mjs",
+    "lint:pkg": "publint --strict && attw --pack ."
+  },
+  "devDependencies": {
+    "@arethetypeswrong/cli": "0.18.5",
+    "@types/node": "22.20.7",
+    "publint": "0.3.25",
+    "tree-kill": "1.2.2",
+    "tsdown": "0.23.9",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}
