@@ -1,6 +1,6 @@
 {
   "name": "felltree",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Stop a process and everything it started, on Linux, macOS and Windows. A drop-in for tree-kill that works without ps.",
   "license": "MIT",
   "repository": {
@@ -46,7 +46,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "size": "node scripts/size.mjs",
-    "lint:pkg": "publint --strict && attw --pack ."
+    "lint:pkg": "publint --strict && attw --pack .",
+    "test:types": "node scripts/check-types.mjs"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.5",

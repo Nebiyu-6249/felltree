@@ -79,6 +79,16 @@ describe('kill', () => {
     expect(alive(t.root.pid!)).toBe(true)
   })
 
+  it.runIf(win)('ignores the signal on Windows, like tree-kill', async () => {
+    // os.constants.signals has no SIGUSR2 on Windows; the tree must still end.
+    let t = await startTree(3)
+    expect(await killAsync(t.root.pid, 'SIGUSR2')).toBeUndefined()
+    expect(await waitGone(t.pids)).toEqual([])
+    t = await startTree(2)
+    expect((await killTree(t.root.pid!, { signal: 'SIGUSR1' })).remaining).toEqual([])
+    expect(await waitGone(t.pids)).toEqual([])
+  })
+
   it.skipIf(win)('sends the signal asked for', async () => {
     const t = await startTree(1, ['trap'])
     expect(await killAsync(t.root.pid, 'SIGTERM')).toBeUndefined()

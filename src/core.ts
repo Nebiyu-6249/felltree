@@ -2,14 +2,27 @@ import { execFile } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
 import { constants } from 'node:os'
 
-export type Signal = NodeJS.Signals | number
+// The public types need nothing from @types/node: a project compiled with
+// "types": [] must still be able to use them.
+
+/** Signal names, written out so editors can suggest them. */
+export type SignalName =
+  | 'SIGABRT' | 'SIGALRM' | 'SIGBREAK' | 'SIGBUS' | 'SIGCHLD' | 'SIGCONT' | 'SIGFPE' | 'SIGHUP'
+  | 'SIGILL' | 'SIGINFO' | 'SIGINT' | 'SIGIO' | 'SIGIOT' | 'SIGKILL' | 'SIGLOST' | 'SIGPIPE'
+  | 'SIGPOLL' | 'SIGPROF' | 'SIGPWR' | 'SIGQUIT' | 'SIGSEGV' | 'SIGSTKFLT' | 'SIGSTOP' | 'SIGSYS'
+  | 'SIGTERM' | 'SIGTRAP' | 'SIGTSTP' | 'SIGTTIN' | 'SIGTTOU' | 'SIGUNUSED' | 'SIGURG' | 'SIGUSR1'
+  | 'SIGUSR2' | 'SIGVTALRM' | 'SIGWINCH' | 'SIGXCPU' | 'SIGXFSZ'
+/** What kill() accepts, like tree-kill: any string or number. Checked at run time on Linux and macOS. */
+export type Signal = string | number
 export type Callback = (error?: Error) => void
+// What process.kill() takes.
+type Sig = NodeJS.Signals | number
 export interface ProcessInfo {
   pid: number
   ppid: number
 }
 export interface KillTreeOptions {
-  signal?: Signal
+  signal?: SignalName | number
   forceAfter?: number
 }
 export interface KillTreeResult {
@@ -45,10 +58,10 @@ function toPid(pid: unknown, killing: boolean): number {
   return n
 }
 
-function toSignal(signal: unknown): Signal {
+function toSignal(signal: unknown): Sig {
   if (signal == null) return 'SIGTERM'
   if (typeof signal === 'number' ? Number.isInteger(signal) && signal >= 0 : Object.hasOwn(constants.signals, signal as string)) {
-    return signal as Signal
+    return signal as Sig
   }
   throw new TypeError(`felltree: unknown signal ${String(signal)}`)
 }
@@ -198,7 +211,7 @@ export async function fromPgrep(roots: Proc[]): Promise<Proc[]> {
 // signaling ------------------------------------------------------------------
 
 // Children before parents.
-function send(list: Proc[], signal: Signal, s: State, into: number[]) {
+function send(list: Proc[], signal: Sig, s: State, into: number[]) {
   for (const p of list.slice().reverse()) {
     try {
       process.kill(p.pid, signal)
@@ -236,7 +249,7 @@ const noFreeze = ['SIGSTOP', 'SIGTSTP', 'SIGTTIN', 'SIGTTOU', 'SIGCONT'].map((s)
 
 // List the tree under `roots` and signal it: children before parents, the
 // caller's own process last. Returns what was listed.
-async function signalTree(roots: Proc[], signal: Signal, s: State, into: number[]): Promise<{ tracked: Proc[]; error?: Error }> {
+async function signalTree(roots: Proc[], signal: Sig, s: State, into: number[]): Promise<{ tracked: Proc[]; error?: Error }> {
   const num = typeof signal === 'number' ? signal : constants.signals[signal]
   const freeze = num !== 0 && !noFreeze.includes(num)
   const stopped: Proc[] = []
@@ -278,13 +291,16 @@ async function signalTree(roots: Proc[], signal: Signal, s: State, into: number[
 
 // public ---------------------------------------------------------------------
 
+export function kill(pid: number | string, callback?: Callback): void
+export function kill(pid: number | string, signal?: Signal, callback?: Callback): void
 export function kill(pid: number | string, signal?: Signal | Callback, callback?: Callback): void {
   if (typeof signal === 'function') (callback = signal), (signal = undefined)
   const done = (e?: Error) => (callback ? (e ? callback(e) : callback()) : undefined)
   const go = async () => {
     const n = toPid(pid, true)
-    const sig = toSignal(signal)
+    // Windows has no signals here, so like tree-kill it ignores the one given.
     if (win) return taskkill(n)
+    const sig = toSignal(signal)
     const s: State = { signaled: [], forced: [], remaining: [], errors: [] }
     const { error } = await signalTree([{ pid: n, ppid: 0 }], sig, s, s.signaled)
     return error ?? failure(s)
@@ -295,7 +311,7 @@ export function kill(pid: number | string, signal?: Signal | Callback, callback?
 
 export async function killTree(pid: number, options: KillTreeOptions = {}): Promise<KillTreeResult> {
   const n = toPid(pid, true)
-  const signal = toSignal(options.signal)
+  const signal = win ? 'SIGTERM' : toSignal(options.signal)
   const forceAfter = options.forceAfter
   if (forceAfter != null && !(forceAfter >= 0)) throw new TypeError('felltree: forceAfter must be a number of milliseconds')
   const s: State = { signaled: [], forced: [], remaining: [], errors: [] }

@@ -7,7 +7,7 @@ Error: spawn ps ENOENT
 If you got here from that error: a tool you use calls `tree-kill`, which runs `ps`, and `ps` is not installed. That is the case in `node:*-slim` images, distroless images and many sandboxes. felltree does the same job without `ps` and has the same API. Swap it in from your `package.json`:
 
 ```json
-"overrides": { "tree-kill": "npm:felltree@^0.1.0" }
+"overrides": { "tree-kill": "npm:felltree@^1.0.0" }
 ```
 
 pnpm takes the same value under `pnpm.overrides`, Yarn under `resolutions`. Then run `npm install` again.

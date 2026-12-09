@@ -1,0 +1,5 @@
+{
+  "name": "felltree-types-fixture",
+  "private": true,
+  "description": "Compiles against the packed felltree with \"types\": [] and skipLibCheck off. Run by scripts/check-types.mjs."
+}

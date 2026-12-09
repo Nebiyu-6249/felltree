@@ -11,9 +11,20 @@
     "declaration": true,
     "verbatimModuleSyntax": true,
     "skipLibCheck": false,
-    "types": ["node"],
-    "lib": ["es2022"],
+    "types": [
+      "node"
+    ],
+    "lib": [
+      "es2022"
+    ],
     "noEmit": true
   },
-  "include": ["src", "test", "tsdown.config.ts"]
+  "include": [
+    "src",
+    "test",
+    "tsdown.config.ts"
+  ],
+  "exclude": [
+    "test/types"
+  ]
 }
