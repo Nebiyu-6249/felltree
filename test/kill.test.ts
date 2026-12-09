@@ -178,13 +178,14 @@ describe('killTree', () => {
   it.skipIf(win)('forceAfter ends children started after the first look', async () => {
     // Each process traps SIGTERM and starts one more child when it gets it.
     const t = await startTree(3, ['spawn-on-term'])
+    const first = t.pids.slice()
     const r = await killTree(t.root.pid!, { forceAfter: 1000 })
     const all = await t.more(6)
     expect(r.remaining).toEqual([])
     expect(await waitGone(all)).toEqual([])
     // The new children may die of SIGTERM before their trap is installed.
     for (const pid of all) expect([...r.signaled, ...r.forced]).toContain(pid)
-    for (const pid of t.pids) expect(r.forced).toContain(pid)
+    for (const pid of first) expect(r.forced).toContain(pid)
   })
 
   it('rejects a bad forceAfter', async () => {
