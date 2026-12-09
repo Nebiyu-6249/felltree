@@ -182,7 +182,9 @@ describe('killTree', () => {
     const all = await t.more(6)
     expect(r.remaining).toEqual([])
     expect(await waitGone(all)).toEqual([])
-    for (const pid of all) expect(r.forced).toContain(pid)
+    // The new children may die of SIGTERM before their trap is installed.
+    for (const pid of all) expect([...r.signaled, ...r.forced]).toContain(pid)
+    for (const pid of t.pids) expect(r.forced).toContain(pid)
   })
 
   it('rejects a bad forceAfter', async () => {

@@ -131,7 +131,10 @@ async function snapshot(): Promise<Proc[] | undefined> {
 
 async function pgrep(parent: number): Promise<Proc[]> {
   try {
-    return parse(await run('/usr/bin/pgrep', ['-P', String(parent)]), () => undefined).map((p) => ({ pid: p.pid, ppid: parent }))
+    return (await run('/usr/bin/pgrep', ['-P', String(parent)]))
+      .split('\n')
+      .filter((l) => l.trim())
+      .map((l) => ({ pid: +l, ppid: parent }))
   } catch (e) {
     // pgrep exits with 1 when nothing matched.
     if ((e as { code?: unknown }).code === 1) return []

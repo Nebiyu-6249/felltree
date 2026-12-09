@@ -3,6 +3,7 @@
 //   node tree.cjs <levels> [trap] [spawn-on-term] [title=<name>] [kill-self=<entry>]
 // trap           ignore SIGTERM
 // spawn-on-term  on SIGTERM, start one more trapping child and print its pid
+// quiet          do not print this process's pid
 // title=<name>   set the process title (Linux shows it in /proc/<pid>/stat)
 // kill-self=<entry>  the root calls require(entry)(process.pid) once the tree is up
 const { spawn } = require('node:child_process')
@@ -18,11 +19,13 @@ if (has('trap') || has('spawn-on-term')) {
   process.on('SIGTERM', () => {
     if (has('spawn-on-term') && !spawned) {
       spawned = true
-      child(['1', 'trap'])
+      // Print the new pid from here: the child may be killed before it
+      // could print it itself.
+      process.stdout.write(`${child(['1', 'trap', 'quiet']).pid}\n`)
     }
   })
 }
-process.stdout.write(`${process.pid}\n`)
+if (!has('quiet')) process.stdout.write(`${process.pid}\n`)
 if (n > 1) child([String(n - 1), ...flags.filter((f) => !f.startsWith('kill-self='))])
 const self = flags.find((f) => f.startsWith('kill-self='))
 if (self) {

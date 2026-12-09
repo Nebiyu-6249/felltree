@@ -31,6 +31,11 @@ jobs:
         run: |
           node compare/compare.cjs | tee compare.jsonl
           { echo '### ${{ matrix.os }}'; echo '```'; cat compare.jsonl; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Benchmark
+        shell: bash
+        run: |
+          node bench/bench.cjs 3 15 | tee bench.txt
+          { echo '```'; cat bench.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
   container:
     name: ${{ matrix.image }}
