@@ -2,8 +2,10 @@
 // process tree, kill its root from a separate process with
 // lib(pid, callback), then see what is still running.
 //   node compare/compare.cjs [tree-kill|felltree ...]
-// Prints one JSON line per library. Exits 1 if felltree did not leave a
-// clean result.
+// Then a second test: kill a process that has already exited, and record
+// whether the callback got an error.
+// Prints one JSON line per library and test. Exits 1 if felltree did not
+// leave a clean result in both.
 const { spawn } = require('node:child_process')
 const { readFileSync } = require('node:fs')
 const path = require('node:path')
@@ -46,19 +48,40 @@ async function startTree() {
   throw new Error('tree did not start')
 }
 
-async function run(lib) {
-  const { root, pids } = await startTree()
+function killer(lib, pid) {
   const code = `
-    require(${JSON.stringify(entries[lib])})(${root.pid}, (err) => {
-      console.log(JSON.stringify({ callback: true, error: err ? String(err.message || err) : null }))
+    require(${JSON.stringify(entries[lib])})(${pid}, (err) => {
+      console.log(JSON.stringify({ callback: true, error: err ? String(err.message || err).trim().split('\\n')[0] : null }))
     })
   `
-  const killer = spawn(process.execPath, ['-e', code], { stdio: ['ignore', 'pipe', 'pipe'] })
-  let stdout = ''
-  let stderr = ''
-  killer.stdout.on('data', (d) => (stdout += d))
-  killer.stderr.on('data', (d) => (stderr += d))
-  const exit = await new Promise((r) => killer.on('close', (c) => r(c)))
+  return new Promise((resolve) => {
+    const k = spawn(process.execPath, ['-e', code], { stdio: ['ignore', 'pipe', 'pipe'] })
+    let stdout = ''
+    let stderr = ''
+    k.stdout.on('data', (d) => (stdout += d))
+    k.stderr.on('data', (d) => (stderr += d))
+    k.on('close', (exit) => resolve({ exit, stdout, stderr }))
+  })
+}
+
+async function gone(lib) {
+  const done = spawn(process.execPath, ['-e', '0'])
+  await new Promise((r) => done.on('close', r))
+  const { exit, stdout, stderr } = await killer(lib, done.pid)
+  const cb = stdout.split('\n').filter(Boolean).map((l) => JSON.parse(l))[0]
+  return {
+    lib,
+    test: 'already gone',
+    platform: `${process.platform} ${process.arch} node ${process.version}`,
+    outcome: exit !== 0 ? 'crashed' : cb && cb.error ? 'error' : 'success',
+    callbackError: cb ? cb.error : null,
+    crash: exit !== 0 ? (stderr.match(/^\w*Error.*$/m) || [stderr.trim().split('\n').pop()])[0] : null,
+  }
+}
+
+async function run(lib) {
+  const { root, pids } = await startTree()
+  const { exit, stdout, stderr } = await killer(lib, root.pid)
   // Give the processes time to exit after the signal.
   let left = pids
   for (let i = 0; i < 40 && left.length; i++) {
@@ -75,6 +98,7 @@ async function run(lib) {
   const outcome = exit !== 0 ? 'crashed' : left.length ? 'left running' : cb && cb.error ? 'error, all stopped' : 'clean'
   return {
     lib,
+    test: 'three-level tree',
     platform: `${process.platform} ${process.arch} node ${process.version}`,
     outcome,
     leftRunning: `${left.length}/${pids.length}`,
@@ -90,6 +114,11 @@ async function run(lib) {
     const r = await run(lib)
     console.log(JSON.stringify(r))
     if (lib === 'felltree' && r.outcome !== 'clean') ok = false
+  }
+  for (const lib of libs) {
+    const r = await gone(lib)
+    console.log(JSON.stringify(r))
+    if (lib === 'felltree' && r.outcome !== 'success') ok = false
   }
   process.exitCode = ok ? 0 : 1
 })()

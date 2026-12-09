@@ -1,0 +1,39 @@
+diff --git a/lib/concurrently.ts b/lib/concurrently.ts
+index 6ce371f..e1ddcab 100644
+--- a/lib/concurrently.ts
++++ b/lib/concurrently.ts
+@@ -27,7 +27,7 @@ import { castArray, shouldHideCommand } from './utils.js';
+ 
+ const defaults: ConcurrentlyOptions = {
+     spawn: createSpawn(),
+-    kill: treeKill,
++    kill: treeKill as KillProcess,
+     raw: false,
+     controllers: [],
+     cwd: undefined,
+diff --git a/lib/flow-control/teardown.ts b/lib/flow-control/teardown.ts
+index dac8cb4..864bb4e 100644
+--- a/lib/flow-control/teardown.ts
++++ b/lib/flow-control/teardown.ts
+@@ -22,7 +22,7 @@ export class Teardown implements FlowController {
+         spawn,
+         commands,
+         process = globalThis.process,
+-        kill = treeKill,
++        kill = treeKill as KillProcess,
+     }: {
+         logger: Logger;
+         /**
+diff --git a/package.json b/package.json
+index 7d10320..3f19de5 100644
+--- a/package.json
++++ b/package.json
+@@ -55,7 +55,7 @@
+     "rxjs": "7.8.2",
+     "shell-quote": "1.12.0",
+     "supports-color": "11.0.0",
+-    "tree-kill": "1.2.2",
++    "tree-kill": "npm:felltree@^0.1.0",
+     "yargs": "18.2.0"
+   },
+   "devDependencies": {
