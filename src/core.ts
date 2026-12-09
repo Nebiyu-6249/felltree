@@ -197,11 +197,9 @@ export async function fromPgrep(roots: Proc[]): Promise<Proc[]> {
 
 // signaling ------------------------------------------------------------------
 
-// Children before parents, the caller's own process last.
+// Children before parents.
 function send(list: Proc[], signal: Signal, s: State, into: number[]) {
-  const order = list.slice().reverse()
-  order.sort((a, b) => +(a.pid === process.pid) - +(b.pid === process.pid))
-  for (const p of order) {
+  for (const p of list.slice().reverse()) {
     try {
       process.kill(p.pid, signal)
       into.push(p.pid)
@@ -233,18 +231,48 @@ function taskkill(pid: number): Promise<Error | undefined> {
   })
 }
 
-async function start(pid: number, signal: Signal, s: State): Promise<{ tracked: Proc[]; error?: Error }> {
-  const root: Proc = { pid, ppid: 0 }
-  let tracked: Proc[]
+// Stop/continue signals and 0 must not be wrapped in a freeze.
+const noFreeze = ['SIGSTOP', 'SIGTSTP', 'SIGTTIN', 'SIGTTOU', 'SIGCONT'].map((s) => constants.signals[s as NodeJS.Signals])
+
+// List the tree under `roots` and signal it: children before parents, the
+// caller's own process last. Returns what was listed.
+async function signalTree(roots: Proc[], signal: Signal, s: State, into: number[]): Promise<{ tracked: Proc[]; error?: Error }> {
+  const num = typeof signal === 'number' ? signal : constants.signals[signal]
+  const freeze = num !== 0 && !noFreeze.includes(num)
+  const stopped: Proc[] = []
+  let tracked = roots
   let error: Error | undefined
   try {
-    tracked = await walk([root])
+    tracked = await walk(roots)
+    // A parent can start a child between the listing and the signal, and that
+    // child would then be orphaned and missed. So first stop the tree, parents
+    // first, and list it again until no new process shows up.
+    for (let round = 0; freeze && round < 20; round++) {
+      const fresh = tracked.filter((p) => p.pid !== process.pid && !stopped.some((t) => same(t, p)))
+      if (!fresh.length) break
+      for (const p of fresh) {
+        try {
+          process.kill(p.pid, 'SIGSTOP')
+        } catch {}
+      }
+      stopped.push(...fresh)
+      tracked = await walk(roots)
+    }
   } catch (e) {
-    // The tree could not be listed; still stop the process asked for.
-    tracked = [root]
+    // The tree could not be listed; still signal the processes asked for.
+    tracked = [...roots.filter((r) => !tracked.some((p) => p.pid === r.pid)), ...tracked]
     error = e as Error
   }
-  send(tracked, signal, s, s.signaled)
+  const self = (p: Proc) => p.pid === process.pid
+  send(tracked.filter((p) => !self(p)), signal, s, into)
+  // Let stopped processes run again so they can act on the signal, then
+  // signal the caller's own process.
+  for (const p of stopped) {
+    try {
+      process.kill(p.pid, 'SIGCONT')
+    } catch {}
+  }
+  send(tracked.filter(self), signal, s, into)
   return { tracked, error }
 }
 
@@ -258,7 +286,7 @@ export function kill(pid: number | string, signal?: Signal | Callback, callback?
     const sig = toSignal(signal)
     if (win) return taskkill(n)
     const s: State = { signaled: [], forced: [], remaining: [], errors: [] }
-    const { error } = await start(n, sig, s)
+    const { error } = await signalTree([{ pid: n, ppid: 0 }], sig, s, s.signaled)
     return error ?? failure(s)
   }
   // Without a callback, errors are dropped: this must never crash the caller.
@@ -285,7 +313,7 @@ export async function killTree(pid: number, options: KillTreeOptions = {}): Prom
     return { signaled: s.signaled, forced: s.forced, remaining: s.remaining }
   }
 
-  const { tracked, error } = await start(n, signal, s)
+  const { tracked, error } = await signalTree([{ pid: n, ppid: 0 }], signal, s, s.signaled)
   if (error) throw error
   if (forceAfter != null) {
     // Look again for children started after the first look, until none appear.
@@ -304,7 +332,7 @@ export async function killTree(pid: number, options: KillTreeOptions = {}): Prom
     // walk() only returns processes whose start time still matches, plus any
     // children they started during the wait.
     if (left.length) {
-      send(left, 'SIGKILL', s, s.forced)
+      left = (await signalTree(left, 'SIGKILL', s, s.forced)).tracked
       for (let i = 0; i < 20 && left.length; i++) {
         await sleep(25)
         left = await walk(left)

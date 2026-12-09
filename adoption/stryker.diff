@@ -1,0 +1,38 @@
+diff --git a/packages/core/package.json b/packages/core/package.json
+index 87ae283..a30160f 100644
+--- a/packages/core/package.json
++++ b/packages/core/package.json
+@@ -88,7 +88,7 @@
+     "rxjs": "~7.8.1",
+     "semver": "^7.6.3",
+     "source-map": "~0.7.4",
+-    "tree-kill": "~1.2.2",
++    "tree-kill": "npm:felltree@^0.1.0",
+     "tslib": "2.8.1",
+     "typed-inject": "~5.0.0",
+     "typed-rest-client": "~2.3.0"
+diff --git a/packages/core/src/utils/object-utils.ts b/packages/core/src/utils/object-utils.ts
+index c6fc162..69445c5 100644
+--- a/packages/core/src/utils/object-utils.ts
++++ b/packages/core/src/utils/object-utils.ts
+@@ -64,19 +64,7 @@ export const objectUtils = {
+ 
+   kill(pid: number | undefined): Promise<void> {
+     return new Promise((res, rej) => {
+-      treeKill(pid!, 'SIGKILL', (err?: Error & { code?: number }) => {
+-        if (err && !canIgnore(err.code)) {
+-          rej(err);
+-        } else {
+-          res();
+-        }
+-      });
+-
+-      function canIgnore(code: number | undefined) {
+-        // https://docs.microsoft.com/en-us/windows/desktop/Debug/system-error-codes--0-499-
+-        // these error codes mean the program is _already_ closed.
+-        return code === 255 || code === 128;
+-      }
++      treeKill(pid!, 'SIGKILL', (err?: Error) => (err ? rej(err) : res()));
+     });
+   },
+ 

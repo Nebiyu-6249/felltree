@@ -12,7 +12,7 @@ If you got here from that error: a tool you use calls `tree-kill`, which runs `p
 
 pnpm takes the same value under `pnpm.overrides`, Yarn under `resolutions`. Then run `npm install` again.
 
-felltree stops a process and every process it started, on Linux, macOS and Windows. No dependencies, no install scripts, about 2.6 KB gzipped, Node 18 and later.
+felltree stops a process and every process it started, on Linux, macOS and Windows. No dependencies, no install scripts, 2.8 KB gzipped, Node 18 and later.
 
 ## Install
 
@@ -69,6 +69,8 @@ An empty array if `pid` is not running.
 - **Linux:** reads `/proc/<pid>/stat` for every process, once. Without `/proc` it falls back to `ps -A -o pid=,ppid=`.
 - **macOS:** one `/bin/ps -A -o pid=,ppid=,stat=,lstart=` call. If a sandbox refuses it, `/usr/bin/pgrep -P`, one level at a time.
 - **Windows:** `kill` runs `%SystemRoot%\System32\taskkill.exe /PID <pid> /T /F`, without a shell, and decides by exit code and by checking whether the process still exists. `listTree`, and `killTree` for its report, ask PowerShell for the process list.
+
+On Linux and macOS, felltree first stops the tree with `SIGSTOP`, parents first, and lists it again until no new process appears. A shell killed right after it was spawned can otherwise fork its command between the listing and the signal, and that command would be left running. Then it sends the signal, children before parents, and `SIGCONT` so stopped processes can act on it. The caller's own process, if it is in the tree, is never stopped and is signaled last.
 
 Each process is tracked by its pid and its start time. A pid that was reused by an unrelated process is not signaled, and a child that is older than its supposed parent is not counted as its child.
 

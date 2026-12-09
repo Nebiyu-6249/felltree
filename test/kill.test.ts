@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { afterEach, describe, expect, it } from 'vitest'
 import kill, { killTree, listTree } from '../src/index.ts'
-import { alive, cleanup, entryCjs, startTree, waitGone } from './helpers.ts'
+import { alive, cleanup, entryCjs, fixture, startTree, waitGone } from './helpers.ts'
 
 const win = process.platform === 'win32'
 const killAsync = (pid: unknown, signal?: unknown) =>
@@ -86,6 +86,23 @@ describe('kill', () => {
     expect(alive(t.root.pid!)).toBe(true)
     expect(await killAsync(t.root.pid, 'SIGKILL')).toBeUndefined()
     expect(await waitGone(t.pids)).toEqual([])
+  })
+
+  it.skipIf(win)('catches a child started between the listing and the signal', async () => {
+    // Killing a shell right after spawning it: the shell may fork its child
+    // while felltree lists the tree. That child must not survive.
+    for (let i = 0; i < 20; i++) {
+      const sh = spawn('/bin/sh', ['-c', `"${process.execPath}" "${fixture}" 1; true`], { stdio: ['ignore', 'pipe', 'inherit'] })
+      let out = ''
+      sh.stdout.on('data', (d) => (out += d))
+      expect(await killAsync(sh.pid, 'SIGKILL')).toBeUndefined()
+      await new Promise((r) => sh.on('exit', r))
+      await new Promise((r) => setTimeout(r, 300))
+      const pids = out.split('\n').filter(Boolean).map(Number)
+      const left = pids.filter(alive)
+      for (const p of left) process.kill(p, 'SIGKILL')
+      expect(left).toEqual([])
+    }
   })
 
   it('kills its own tree, children before itself', async () => {
