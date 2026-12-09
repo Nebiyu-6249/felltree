@@ -75,7 +75,7 @@ jobs:
       - run: npm run build
       - run: npm run size
       - run: npm run lint:pkg
-      - name: Types compile with "types": [] and skipLibCheck off
+      - name: 'Types compile with "types": [] and skipLibCheck off'
         run: npm run test:types
       - name: npm pack contents
         run: npm pack --dry-run
