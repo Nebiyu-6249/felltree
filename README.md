@@ -85,10 +85,10 @@ Each process is tracked by its pid and its start time. A pid that was reused by 
 `bench/bench.cjs` times `kill(pid, 'SIGKILL', callback)` from the call to the callback, for tree-kill and felltree, on a chain of processes. Run it with `npm run build && node bench/bench.cjs 3 15`. One run:
 
 ```
-Linux 6.18.44-fc-v1401 x64, Intel(R) Xeon(R) Processor @ 2.10GHz, node v22.23.5
+Linux 6.18.44-fc-v1422 x64, Intel(R) Xeon(R) Processor @ 2.10GHz, node v22.23.5
 chain of 3 processes, 15 runs each, median time to callback
-tree-kill  median 14.8 ms   min 14.1 ms   max 17.9 ms
-felltree   median 2.3 ms   min 1.8 ms   max 3.6 ms
+tree-kill  median 16.6 ms   min 14.7 ms   max 22.8 ms
+felltree   median 4.5 ms   min 3.8 ms   max 8.4 ms
 ```
 
 ## License
