@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "Stop a process and everything it started, on Linux, macOS and Windows. A drop-in for tree-kill that works without ps.",
   "license": "MIT",
+  "author": "Nebiyu Gemedu",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Nebiyu-6249/felltree.git"
