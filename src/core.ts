@@ -309,10 +309,10 @@ export async function killTree(pid: number, options: KillTreeOptions = {}): Prom
         await sleep(25)
         left = await walk(left)
       }
-      for (const p of left) if (!s.remaining.includes(p.pid)) s.remaining.push(p.pid)
+      s.remaining.push(...left.map((p) => p.pid))
     }
   }
-  return { signaled: s.signaled, forced: s.forced, remaining: s.remaining }
+  return { signaled: s.signaled, forced: s.forced, remaining: [...new Set(s.remaining)] }
 }
 
 export async function listTree(pid: number): Promise<ProcessInfo[]> {
